@@ -147,7 +147,7 @@ test('scanProject on an npm layout', () => {
   const res = scanProject(root)
   const byName = Object.fromEntries(res.map(r => [r.name, r]))
   assert.deepStrictEqual(Object.keys(byName).sort(), ['@acme/old', 'nested-plugin', 'new-plugin', 'peer-only'])
-  assert.strictEqual(byName['@acme/old'].verdict, 'breaks')
+  assert.strictEqual(byName['@acme/old'].verdict, 'breaks-spm')
   assert.ok(byName['@acme/old'].findings.some(f => f.rule === 'r8-no-consumer-rules'))
   assert.strictEqual(byName['new-plugin'].verdict, 'ok')
   assert.strictEqual(byName['peer-only'].verdict, 'peer-only')
@@ -174,3 +174,21 @@ test('pnpm layout through .pnpm and symlinks', () => {
   assert.strictEqual(res[0].verdict, 'peer-only')
 })
 
+
+test('capacitor-swift-pm alone is breaks-spm; with another error it is breaks; peer exclusion wins over spm', () => {
+  const { write } = require('./fixture')
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cap9-spm-'))
+  const spm = '.package(url: "https://github.com/ionic-team/capacitor-swift-pm.git", from: "8.0.0")'
+  write(root, 'a/package.json', JSON.stringify({ name: 'a', version: '1.0.0', peerDependencies: { '@capacitor/core': '>=8.0.0' } }))
+  write(root, 'a/Package.swift', spm)
+  write(root, 'a/android/build.gradle', 'repositories { jcenter() }\n')
+  assert.strictEqual(scanPackage(path.join(root, 'a')).verdict, 'breaks')
+  write(root, 'b/package.json', JSON.stringify({ name: 'b', version: '1.0.0', peerDependencies: { '@capacitor/core': '^8.0.0' } }))
+  write(root, 'b/Package.swift', spm)
+  assert.strictEqual(scanPackage(path.join(root, 'b')).verdict, 'peer-only')
+  write(root, 'c/package.json', JSON.stringify({ name: 'c', version: '1.0.0', peerDependencies: { '@capacitor/core': '>=8.0.0' } }))
+  write(root, 'c/Package.swift', spm)
+  const c = scanPackage(path.join(root, 'c'))
+  assert.strictEqual(c.verdict, 'breaks-spm')
+  assert.strictEqual(c.errors, 1)
+})

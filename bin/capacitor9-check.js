@@ -25,7 +25,7 @@ function parseArgs (argv) {
   return o
 }
 
-const LABEL = { breaks: 'BREAKS', 'peer-only': 'PEER', warnings: 'WARN', ok: 'OK' }
+const LABEL = { breaks: 'BREAKS', 'breaks-spm': 'SPM', 'peer-only': 'PEER', warnings: 'WARN', ok: 'OK' }
 
 function peerText (r) {
   if (r.peer === 'none') return 'no @capacitor/core peer'
@@ -42,7 +42,7 @@ function renderText (results, o) {
     }
   }
   const c = count(results)
-  lines.push('', `${results.length} plugins: ${c.breaks} use removed APIs or settings, ${c['peer-only']} only blocked by the peer range, ${c.warnings} with warnings, ${c.ok} clean. Target ${o.target}.`)
+  lines.push('', `${results.length} plugins: ${c.breaks} use removed APIs or settings, ${c['breaks-spm']} break only iOS apps that use Swift Package Manager, ${c['peer-only']} only blocked by the peer range, ${c.warnings} with warnings, ${c.ok} clean. Target ${o.target}.`)
   lines.push('Guide: https://capacitorjs.com/docs/updating/plugins/9-0')
   return lines.join('\n') + '\n'
 }
@@ -74,14 +74,14 @@ function renderMarkdown (results, o) {
 }
 
 function count (results) {
-  const c = { breaks: 0, 'peer-only': 0, warnings: 0, ok: 0 }
+  const c = { breaks: 0, 'breaks-spm': 0, 'peer-only': 0, warnings: 0, ok: 0 }
   for (const r of results) c[r.verdict]++
   return c
 }
 
 function exitCode (results, failOn) {
   if (failOn === 'none') return 0
-  const bad = results.some(r => r.verdict === 'breaks' || r.verdict === 'peer-only' || (failOn === 'warning' && r.verdict === 'warnings'))
+  const bad = results.some(r => r.verdict === 'breaks' || r.verdict === 'breaks-spm' || r.verdict === 'peer-only' || (failOn === 'warning' && r.verdict === 'warnings'))
   return bad ? 1 : 0
 }
 

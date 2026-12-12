@@ -17,7 +17,7 @@ BREAKS @capacitor-community/barcode-scanner@4.0.1  (peer ^5.0.0 excludes target;
        x node_modules/@capacitor-community/barcode-scanner/android/build.gradle:11  jcenter() is gone in Gradle 9. Fix: mavenCentral()
        x node_modules/@capacitor-community/barcode-scanner/android/build.gradle:33  AGP 9 removed proguard-android.txt. Fix: getDefaultProguardFile('proguard-android-optimize.txt')
        ...
-BREAKS @capacitor-community/sqlite@8.1.1  (peer >=8.0.0 admits target; 1 errors, 3 warnings)
+SPM    @capacitor-community/sqlite@8.1.1  (peer >=8.0.0 admits target; 1 errors, 3 warnings)
        x node_modules/@capacitor-community/sqlite/Package.swift:13 (+2 more)  Package.swift still depends on capacitor-swift-pm (breaks iOS apps that use Swift Package Manager). Fix: ...
 ```
 
@@ -41,7 +41,24 @@ All rules come from the official guides: [plugins 9.0](https://capacitorjs.com/d
   - iOS: `CAPBridge`, the removed `CAPBridgeProtocol` methods (`getWebView()`, `isSimulator()`, `presentVC`…), `CAPNotifications`, `PluginResultData`/`PluginCallErrorData`/`JSResultBody`, `hasOption`, `getConfigValue`, `getPluginConfigValue`, `getPortablePath`, `cordovaConfiguration:`, `httpsInterceptorStartIdentifier`.
   - Build: `jcenter()`, `proguard-android.txt`, the standalone Kotlin plugin, the scaffold namespace `com.mycompany.plugins.example`, AGP 9 opt-out flags in `gradle.properties`, `capacitor-swift-pm` in `Package.swift`.
 - **warning**: may break depending on the app. References to the Cordova layer, the unconditional `Cordova` SPM product, `core-ktx`, `project.hasProperty` (an error in Gradle 10), and no `consumerProguardFiles` (R8 now runs in release).
+- **SPM**: the only error is `capacitor-swift-pm` in `Package.swift`. That breaks iOS apps that pull plugins with Swift Package Manager; apps on CocoaPods still build. `--fail-on error` counts it.
 - **peer**: `peerDependencies["@capacitor/core"]` excludes 9.0.0, so `npm install` fails with ERESOLVE.
+
+## Index of community plugins
+
+[`data/index.json`](data/index.json) holds the result of scanning the latest npm release of the 300 most downloaded Capacitor plugins (npm keywords `capacitor-plugin` and `capacitor`, packages with native `android/` or `ios/` code). It is rebuilt every Wednesday by [`weekly.yml`](.github/workflows/weekly.yml) with `node index/build.js`.
+
+First pass, 2026-12-12:
+
+| Verdict | Plugins | Weekly downloads |
+|---|---|---|
+| OK | 145 (33 of them official `@capacitor/*`) | 43.3 M |
+| WARN (may break, depends on the app) | 16 | 1.7 M |
+| SPM (only `capacitor-swift-pm` in `Package.swift`: breaks iOS apps that use Swift Package Manager, CocoaPods apps still build) | 53 | 5.7 M |
+| BREAKS (removed Android/iOS API or build setting) | 83 | 2.9 M |
+| PEER (clean code, peer range excludes 9) | 3 | 0.03 M |
+
+63 of the 83 BREAKS plugins declare a peer range that admits Capacitor 9 (mostly `>=8.0.0`), so npm installs them without a warning. The most common causes are `proguard-android.txt` (65 plugins), the standalone Kotlin Gradle plugin (24) and `jcenter()` (7).
 
 ## Limits
 

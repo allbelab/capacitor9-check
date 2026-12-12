@@ -132,13 +132,19 @@ function scanPackage (dir, { target = '9.0.0' } = {}) {
   const pv = peerVerdict(pkg, target)
   const errors = findings.filter(f => f.severity === 'error').length
   const warnings = findings.length - errors
+  // capacitor-swift-pm only breaks apps that install iOS plugins with Swift Package
+  // Manager; CocoaPods apps still build. Keep it apart from errors that hit everyone.
+  const spmErrors = findings.filter(f => f.severity === 'error' && SPM_ONLY.has(f.rule)).length
   let verdict
-  if (errors) verdict = 'breaks'
+  if (errors > spmErrors) verdict = 'breaks'
   else if (pv.peer === 'excludes') verdict = 'peer-only'
+  else if (spmErrors) verdict = 'breaks-spm'
   else if (warnings) verdict = 'warnings'
   else verdict = 'ok'
   return { name: pkg.name, version: pkg.version, peerRange: pv.range, peer: pv.peer, android: hasAndroid, ios: hasIos, verdict, errors, warnings, findings }
 }
+
+const SPM_ONLY = new Set(['spm-capacitor-swift-pm'])
 
 function isPlugin (pkg, dir) {
   if (!pkg || !pkg.name || CORE_PKGS.has(pkg.name)) return false

@@ -1,0 +1,39 @@
+name: weekly index
+
+on:
+  schedule:
+    - cron: '41 5 * * 3'
+  push:
+    branches: [main]
+    paths: ['index/**', 'src/rules.js', 'src/scan.js', '.github/workflows/weekly.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: weekly
+  cancel-in-progress: false
+
+jobs:
+  index:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Keep the previous index
+        run: cp data/index.json /tmp/old-index.json || true
+      - name: Scan the 300 most downloaded Capacitor plugins from npm
+        run: node index/build.js --max 300
+      - name: Tests (shape of the new index)
+        run: npm test
+      - name: Commit data
+        run: |
+          git config user.name "capacitor9-check bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          git diff --cached --quiet || git commit -m "data: weekly index $(date -u +%F)"
+          git pull --rebase -q origin main
+          git push
