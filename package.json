@@ -1,0 +1,12 @@
+{
+  "name": "capacitor9-check",
+  "version": "0.1.0",
+  "description": "Find the Capacitor plugins in your node_modules that still use the Android/iOS APIs and build settings Capacitor 9 removed, or whose peer range excludes Capacitor 9.",
+  "bin": { "capacitor9-check": "bin/capacitor9-check.js" },
+  "main": "src/scan.js",
+  "files": ["bin", "src", "action.yml", "README.md", "LICENSE"],
+  "scripts": { "test": "node --test test/*.test.js" },
+  "engines": { "node": ">=18" },
+  "keywords": ["capacitor", "capacitor9", "capacitor-plugin", "ionic", "migration", "upgrade", "compatibility", "github-action"],
+  "license": "MIT"
+}

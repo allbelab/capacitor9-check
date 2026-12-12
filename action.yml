@@ -1,0 +1,24 @@
+name: Capacitor 9 plugin check
+description: Annotates the Capacitor plugins in node_modules that use APIs or build settings removed in Capacitor 9, or whose peer range excludes it.
+branding:
+  icon: smartphone
+  color: blue
+inputs:
+  path:
+    description: Directory that contains package.json and node_modules (run npm ci first)
+    default: .
+  target:
+    description: Capacitor version to check the peer ranges against
+    default: 9.0.0
+  fail-on:
+    description: error, warning or none
+    default: none
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        C9C_PATH: ${{ inputs.path }}
+        C9C_TARGET: ${{ inputs.target }}
+        C9C_FAIL_ON: ${{ inputs.fail-on }}
+      run: node "$GITHUB_ACTION_PATH/bin/capacitor9-check.js" "$C9C_PATH" --target "$C9C_TARGET" --format github --fail-on "$C9C_FAIL_ON"

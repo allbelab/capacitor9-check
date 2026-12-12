@@ -1,0 +1,103 @@
+#!/usr/bin/env node
+'use strict'
+const path = require('path')
+const { scanProject } = require('../src/scan')
+
+const HELP = `Usage: capacitor9-check [dir] [--target 9.0.0] [--format text|json|github|markdown] [--fail-on error|warning|none]
+
+Scans the Capacitor plugins installed in <dir>/node_modules (run npm ci first) for the
+Android/iOS APIs and build settings that Capacitor 9 removed, and for peer ranges that
+exclude Capacitor 9. Static text search: it does not compile anything.`
+
+function parseArgs (argv) {
+  const o = { dir: '.', target: '9.0.0', format: 'text', failOn: 'none' }
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i]
+    if (a === '-h' || a === '--help') o.help = true
+    else if (a === '--target') o.target = argv[++i]
+    else if (a === '--format') o.format = argv[++i]
+    else if (a === '--fail-on') o.failOn = argv[++i]
+    else if (a.startsWith('--')) throw new Error('Unknown option ' + a)
+    else o.dir = a
+  }
+  if (!['text', 'json', 'github', 'markdown'].includes(o.format)) throw new Error('Bad --format ' + o.format)
+  if (!['error', 'warning', 'none'].includes(o.failOn)) throw new Error('Bad --fail-on ' + o.failOn)
+  return o
+}
+
+const LABEL = { breaks: 'BREAKS', 'peer-only': 'PEER', warnings: 'WARN', ok: 'OK' }
+
+function peerText (r) {
+  if (r.peer === 'none') return 'no @capacitor/core peer'
+  return `peer ${r.peerRange} ${r.peer === 'excludes' ? 'excludes' : r.peer === 'admits' ? 'admits' : '?'} target`
+}
+
+function renderText (results, o) {
+  const lines = []
+  if (!results.length) return `No Capacitor plugins found in ${path.resolve(o.dir)}/node_modules. Did you run npm ci?\n`
+  for (const r of results) {
+    lines.push(`${LABEL[r.verdict].padEnd(6)} ${r.name}@${r.version}  (${peerText(r)}; ${r.errors} errors, ${r.warnings} warnings)`)
+    for (const f of r.findings) {
+      lines.push(`       ${f.severity === 'error' ? 'x' : '!'} ${r.path}/${f.file}:${f.line}${f.count > 1 ? ` (+${f.count - 1} more)` : ''}  ${f.message}. Fix: ${f.fix}`)
+    }
+  }
+  const c = count(results)
+  lines.push('', `${results.length} plugins: ${c.breaks} use removed APIs or settings, ${c['peer-only']} only blocked by the peer range, ${c.warnings} with warnings, ${c.ok} clean. Target ${o.target}.`)
+  lines.push('Guide: https://capacitorjs.com/docs/updating/plugins/9-0')
+  return lines.join('\n') + '\n'
+}
+
+function esc (s) { return String(s).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A') }
+
+function renderGithub (results, o) {
+  const lines = []
+  for (const r of results) {
+    for (const f of r.findings) {
+      lines.push(`::${f.severity} file=${r.path}/${f.file},line=${f.line},title=${esc(r.name + ': ' + f.rule)}::${esc(f.message + '. Fix: ' + f.fix)}`)
+    }
+    if (r.peer === 'excludes') lines.push(`::warning title=${esc(r.name)}::${esc(`${r.name}@${r.version} declares @capacitor/core ${r.peerRange}, which excludes ${o.target}; npm install will fail with ERESOLVE`)}`)
+  }
+  return lines.join('\n') + (lines.length ? '\n' : '') + renderText(results, o)
+}
+
+function mdCell (s) { return String(s).replace(/\|/g, '\\|').replace(/\n/g, ' ') }
+
+function renderMarkdown (results, o) {
+  const lines = [`## Capacitor ${o.target} plugin check`, '', '| Plugin | Version | Peer | Verdict | Errors | Warnings |', '|---|---|---|---|---|---|']
+  for (const r of results) lines.push(`| ${mdCell(r.name)} | ${mdCell(r.version)} | ${mdCell(r.peerRange || '—')} | ${LABEL[r.verdict]} | ${r.errors} | ${r.warnings} |`)
+  const withF = results.filter(r => r.findings.length)
+  if (withF.length) {
+    lines.push('', '### Findings', '')
+    for (const r of withF) for (const f of r.findings) lines.push(`- \`${mdCell(r.name)}\` \`${mdCell(f.file)}:${f.line}\`: ${mdCell(f.message)}. Fix: ${mdCell(f.fix)}`)
+  }
+  return lines.join('\n') + '\n'
+}
+
+function count (results) {
+  const c = { breaks: 0, 'peer-only': 0, warnings: 0, ok: 0 }
+  for (const r of results) c[r.verdict]++
+  return c
+}
+
+function exitCode (results, failOn) {
+  if (failOn === 'none') return 0
+  const bad = results.some(r => r.verdict === 'breaks' || r.verdict === 'peer-only' || (failOn === 'warning' && r.verdict === 'warnings'))
+  return bad ? 1 : 0
+}
+
+function main (argv) {
+  let o
+  try { o = parseArgs(argv) } catch (e) { process.stderr.write(e.message + '\n\n' + HELP + '\n'); return 2 }
+  if (o.help) { process.stdout.write(HELP + '\n'); return 0 }
+  const results = scanProject(path.resolve(o.dir), { target: o.target })
+  const out = o.format === 'json' ? JSON.stringify({ target: o.target, plugins: results }, null, 2) + '\n'
+    : o.format === 'github' ? renderGithub(results, o)
+      : o.format === 'markdown' ? renderMarkdown(results, o)
+        : renderText(results, o)
+  process.stdout.write(out)
+  return exitCode(results, o.failOn)
+}
+
+if (require.main === module) process.exitCode = main(process.argv.slice(2))
+
+module.exports = { parseArgs, renderText, renderMarkdown, renderGithub, exitCode, main }
