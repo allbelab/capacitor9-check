@@ -25,6 +25,10 @@ function parseArgs (argv) {
   return o
 }
 
+const INDEX = 'https://jesusborobia3.github.io/capacitor9-check/'
+// Same id as the index page: "@capacitor-community/sqlite" -> "capacitor-community/sqlite" (keeps the slash so it cannot collide with an unscoped name).
+function anchor (name) { return String(name).replace(/^@/, '').replace(/[^A-Za-z0-9._/-]+/g, '-') }
+
 const LABEL = { breaks: 'BREAKS', 'breaks-spm': 'SPM', 'peer-only': 'PEER', warnings: 'WARN', ok: 'OK' }
 
 function peerText (r) {
@@ -40,10 +44,12 @@ function renderText (results, o) {
     for (const f of r.findings) {
       lines.push(`       ${f.severity === 'error' ? 'x' : '!'} ${r.path}/${f.file}:${f.line}${f.count > 1 ? ` (+${f.count - 1} more)` : ''}  ${f.message}. Fix: ${f.fix}`)
     }
+    if (r.verdict !== 'ok') lines.push(`       index: ${INDEX}#${anchor(r.name)}`)
   }
   const c = count(results)
   lines.push('', `${results.length} plugins: ${c.breaks} use removed APIs or settings, ${c['breaks-spm']} break only iOS apps that use Swift Package Manager, ${c['peer-only']} only blocked by the peer range, ${c.warnings} with warnings, ${c.ok} clean. Target ${o.target}.`)
   lines.push('Guide: https://capacitorjs.com/docs/updating/plugins/9-0')
+  lines.push(`Index of the 300 most downloaded plugins: ${INDEX}`)
   return lines.join('\n') + '\n'
 }
 
@@ -100,4 +106,4 @@ function main (argv) {
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2))
 
-module.exports = { parseArgs, renderText, renderMarkdown, renderGithub, exitCode, main }
+module.exports = { anchor, INDEX, parseArgs, renderText, renderMarkdown, renderGithub, exitCode, main }

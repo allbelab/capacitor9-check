@@ -46,6 +46,8 @@ All rules come from the official guides: [plugins 9.0](https://capacitorjs.com/d
 
 ## Index of community plugins
 
+Browse it at **https://jesusborobia3.github.io/capacitor9-check/**: one row per plugin with its verdict, peer range and findings (file and line inside the npm package), filters by verdict, official vs community and "installs without warning", and an anchor per plugin (`#capacitor-community/sqlite`). The CLI prints that link next to every plugin that is not clean. [`feed.xml`](https://jesusborobia3.github.io/capacitor9-check/feed.xml) is an RSS of verdict changes between weekly runs (a plugin ships a fix, or a new plugin with problems enters the top 300).
+
 [`data/index.json`](data/index.json) holds the result of scanning the latest npm release of the 300 most downloaded Capacitor plugins (npm keywords `capacitor-plugin` and `capacitor`, packages with native `android/` or `ios/` code). It is rebuilt every Wednesday by [`weekly.yml`](.github/workflows/weekly.yml) with `node index/build.js`.
 
 First pass, 2026-12-12:
